@@ -12,6 +12,7 @@
 
 #define NETCODE_CONNCOOKIELULZ 0x6969
 #define NETGAME_VERSION 4057
+#define NETGAME_VERSION_DL 4062
 
 #define AUTHOR "jlfm, bartekdvd, P3ti"
 

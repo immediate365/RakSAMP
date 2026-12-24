@@ -242,7 +242,7 @@ void sampJoinFlood()
 		gen_random(g_szNickName, 16);
 		strcpy(playerInfo[g_myPlayerID].szPlayerName, g_szNickName);
 
-		int iVersion = NETGAME_VERSION;
+		int iVersion = settings.iNetVersion;
 		unsigned int uiClientChallengeResponse = settings.uiChallange ^ iVersion;
 		BYTE byteMod = 1;
 

@@ -22,6 +22,10 @@ For open.mp servers and TOML configs, see [RakOMP](https://github.com/immediate3
 * 4 = Follows a player,
 * 5 = Follows a player with a vehicle.
   
+**Client versions:**
+Set `clientversion` in `RakSAMPClient.xml` to `0.3.7-R1`, `0.3.7-R2`, `0.3.7-R3`, `0.3.7-R4`, `0.3.7-R5` or `0.3.DL`.
+0.3.DL is experimental: it can join and spawn, but messages that differ from 0.3.7 (such as custom skins) aren't handled yet.
+
 **Available commands in the client:**
 * !exit or !quit: exits client.
 * !reconnect: reconnects the server.

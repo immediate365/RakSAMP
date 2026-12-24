@@ -6,6 +6,9 @@ Avalable runmodes:
 	3 = Normal mode (stays still at a position)
 	4 = Follows a player
 	5 = Follows a player with a vehicle
+
+Available client versions:
+	0.3.7-R1, 0.3.7-R2, 0.3.7-R3, 0.3.7-R4, 0.3.7-R5, 0.3.DL (experimental)
 -->
 
 <RakSAMPClient console="0" runmode="3" autorun="0" find="1" select_classid="0" manual_spawn="1"

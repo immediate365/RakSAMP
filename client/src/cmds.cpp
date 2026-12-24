@@ -536,7 +536,7 @@ int RunCommand(char *szCMD, int iFromAutorun)
 			sprintf_s(g_szNickName, 32, szNewPlayerName);
 			strcpy(playerInfo[g_myPlayerID].szPlayerName, g_szNickName);
 
-			int iVersion = NETGAME_VERSION;
+			int iVersion = settings.iNetVersion;
 			unsigned int uiClientChallengeResponse = settings.uiChallange ^ iVersion;
 			BYTE byteMod = 1;
 

@@ -20,37 +20,24 @@ int iPassengerNotificationSent = 0, iDriverNotificationSent = 0;
 
 void Packet_AUTH_KEY(Packet *p, RakClientInterface *pRakClient)
 {
-	char* auth_key;
-	bool found_key = false;
+	RakNet::BitStream bsChallenge((unsigned char *)p->data, p->length, false);
+	BYTE byteLen;
+	char szChallenge[256];
 
-	for(int x = 0; x < 512; x++)
-	{
-		if(!strcmp(((char*)p->data + 2), AuthKeyTable[x][0]))
-		{
-			auth_key = AuthKeyTable[x][1];
-			found_key = true;
-		}
-	}
+	bsChallenge.IgnoreBits(8); // ID_AUTH_KEY
+	if(!bsChallenge.Read(byteLen) || !bsChallenge.Read(szChallenge, byteLen))
+		return;
+	szChallenge[byteLen] = 0;
 
-	if(found_key)
-	{
-		RakNet::BitStream bsKey;
-		BYTE byteAuthKeyLen;
+	char szKey[41];
+	CalcAuthKey(szChallenge, szKey);
 
-		byteAuthKeyLen = (BYTE)strlen(auth_key);
-		
-		bsKey.Write((BYTE)ID_AUTH_KEY);
-		bsKey.Write((BYTE)byteAuthKeyLen);
-		bsKey.Write(auth_key, byteAuthKeyLen);
+	RakNet::BitStream bsKey;
+	bsKey.Write((BYTE)ID_AUTH_KEY);
+	bsKey.Write((BYTE)40);
+	bsKey.Write(szKey, 40);
 
-		pRakClient->Send(&bsKey, SYSTEM_PRIORITY, RELIABLE, NULL);
-
-		//Log("[AUTH] %s -> %s", ((char*)p->data + 2), auth_key);
-	}
-	else
-	{
-		Log("Unknown AUTH_IN! (%s)", ((char*)p->data + 2));
-	}
+	pRakClient->Send(&bsKey, SYSTEM_PRIORITY, RELIABLE, NULL);
 }
 
 void Packet_ConnectionSucceeded(Packet *p, RakClientInterface *pRakClient)
@@ -77,7 +64,7 @@ void Packet_ConnectionSucceeded(Packet *p, RakClientInterface *pRakClient)
 
 	Log("Connected. Joining the game...");
 
-	int iVersion = NETGAME_VERSION;
+	int iVersion = settings.iNetVersion;
 	unsigned int uiClientChallengeResponse = uiChallenge ^ iVersion;
 	BYTE byteMod = 1;
 
