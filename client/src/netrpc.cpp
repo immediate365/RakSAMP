@@ -562,6 +562,7 @@ void RequestClass(RPCParameters *rpcParams)
 	if(byteRequestOutcome)
 	{
 		ReadSpawnInfo(bsData, SpawnInfo);
+		iSpawnInfoReceived = 1;
 
 		iLocalPlayerSkin = SpawnInfo.iSkin;
 	}
@@ -760,9 +761,8 @@ void ScrSetSpawnInfo(RPCParameters *rpcParams)
 
 	RakNet::BitStream bsData((unsigned char *)Data,(iBitLength/8)+1,false);
 
-	PLAYER_SPAWN_INFO SpawnInfo;
-
 	ReadSpawnInfo(bsData, SpawnInfo);
+	iSpawnInfoReceived = 1;
 
 	if(settings.iNormalModePosForce == 0)
 	{

@@ -64,6 +64,7 @@ struct stVehiclePool
 
 extern int iAreWeConnected, iConnectionRequested, iSpawned, iGameInited, iSpawnsAvailable;
 extern int iReconnectTime;
+extern int iClassRequested, iSpawnInfoReceived;
 extern PLAYERID g_myPlayerID;
 extern char g_szNickName[32];
 

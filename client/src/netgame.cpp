@@ -44,6 +44,12 @@ void Packet_ConnectionSucceeded(Packet *p, RakClientInterface *pRakClient)
 {
 	dwConnectedAt = GetTickCount();
 
+	// Not in resetPools: commands call that from the window thread while the main loop runs.
+	iSpawned = 0;
+	iGameInited = 0;
+	iClassRequested = 0;
+	iSpawnInfoReceived = 0;
+
 	RakNet::BitStream bsSuccAuth((unsigned char *)p->data, p->length, false);
 	PLAYERID myPlayerID;
 	unsigned int uiChallenge;

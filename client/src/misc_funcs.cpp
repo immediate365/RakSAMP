@@ -160,7 +160,7 @@ void sampSpawn()
 {
 	if(pRakClient == NULL) return;
 
-	if(iSpawned == 0 && settings.iNormalModePosForce == 0)
+	if(iSpawned == 0 && iSpawnInfoReceived && settings.iNormalModePosForce == 0)
 	{
 		iLocalPlayerSkin = SpawnInfo.iSkin;
 		settings.fNormalModePos[0] = SpawnInfo.vecPos[0];

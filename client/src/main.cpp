@@ -6,7 +6,8 @@
 
 RakClientInterface *pRakClient = NULL;
 int iAreWeConnected = 0, iConnectionRequested = 0, iSpawned = 0, iGameInited = 0, iSpawnsAvailable = 0;
-int iReconnectTime = 2 * 1000, iNotificationDisplayedBeforeSpawn = 0;
+int iReconnectTime = 2 * 1000;
+int iClassRequested = 0, iSpawnInfoReceived = 0;
 
 PLAYERID g_myPlayerID;
 char g_szNickName[32];
@@ -181,24 +182,21 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
 
 			if(!iSpawned)
 			{
-				if(settings.iManualSpawn != 0)
-				{
-					if(!iNotificationDisplayedBeforeSpawn)
-					{
-						sampRequestClass(settings.iClassID);
-						
-						Log("Please write !spawn into the console when you're ready to spawn.");
-
-						iNotificationDisplayedBeforeSpawn = 1;
-					}
-				}
-				else
+				static DWORD dwClassRequestedAt;
+				if(!iClassRequested)
 				{
 					sampRequestClass(settings.iClassID);
-					sampSpawn();
+					dwClassRequestedAt = GetTickCount();
+					iClassRequested = 1;
 
+					if(settings.iManualSpawn != 0)
+						Log("Please write !spawn into the console when you're ready to spawn.");
+				}
+				// The server's reply says where to spawn. Spawn anyway if it never comes.
+				else if(settings.iManualSpawn == 0 && (iSpawnInfoReceived || GetTickCount() - dwClassRequestedAt >= 5000))
+				{
+					sampSpawn();
 					iSpawned = 1;
-					iNotificationDisplayedBeforeSpawn = 1;
 				}
 			}
 			else
