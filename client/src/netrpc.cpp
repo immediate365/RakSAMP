@@ -23,6 +23,23 @@ PLAYER_SPAWN_INFO SpawnInfo;
 
 BOOL bIsSpectating = 0;
 
+// 0.3.DL sends a custom skin after the normal one. It's 0 when there is none.
+static void ReadSkin(RakNet::BitStream &bsData, int &iSkin)
+{
+	bsData.Read(iSkin);
+
+	int iCustomSkin = 0;
+	if(settings.iNetVersion == NETGAME_VERSION_DL && bsData.Read(iCustomSkin) && iCustomSkin != 0)
+		iSkin = iCustomSkin;
+}
+
+static void ReadSpawnInfo(RakNet::BitStream &bsData, PLAYER_SPAWN_INFO &info)
+{
+	bsData.Read(info.byteTeam);
+	ReadSkin(bsData, info.iSkin);
+	bsData.Read((PCHAR)&info.unk, sizeof(PLAYER_SPAWN_INFO) - offsetof(PLAYER_SPAWN_INFO, unk));
+}
+
 void ServerJoin(RPCParameters *rpcParams)
 {
 	if(!iGameInited) return;
@@ -186,7 +203,7 @@ void WorldPlayerAdd(RPCParameters *rpcParams)
 
 	bsData.Read(playerId);
 	bsData.Read(byteTeam);
-	bsData.Read(iSkin);
+	ReadSkin(bsData, iSkin);
 	bsData.Read(vecPos[0]);
 	bsData.Read(vecPos[1]);
 	bsData.Read(vecPos[2]);
@@ -544,7 +561,7 @@ void RequestClass(RPCParameters *rpcParams)
 
 	if(byteRequestOutcome)
 	{
-		bsData.Read((PCHAR)&SpawnInfo,sizeof(PLAYER_SPAWN_INFO));
+		ReadSpawnInfo(bsData, SpawnInfo);
 
 		iLocalPlayerSkin = SpawnInfo.iSkin;
 	}
@@ -745,7 +762,7 @@ void ScrSetSpawnInfo(RPCParameters *rpcParams)
 
 	PLAYER_SPAWN_INFO SpawnInfo;
 
-	bsData.Read((PCHAR)&SpawnInfo, sizeof(PLAYER_SPAWN_INFO));
+	ReadSpawnInfo(bsData, SpawnInfo);
 
 	if(settings.iNormalModePosForce == 0)
 	{
@@ -783,16 +800,23 @@ void ScrSetPlayerSkin(RPCParameters *rpcParams)
 	RakNet::BitStream bsData((unsigned char *)Data,(iBitLength/8)+1,false);
 
 	int iPlayerID;
-	unsigned int uiSkin;
+	int iSkin;
 
-	bsData.Read(iPlayerID);
-	bsData.Read(uiSkin);
+	if(settings.iNetVersion == NETGAME_VERSION_DL)
+	{
+		PLAYERID playerId;
+		bsData.Read(playerId);
+		iPlayerID = playerId;
+	}
+	else
+		bsData.Read(iPlayerID);
+	ReadSkin(bsData, iSkin);
 
 	if(iPlayerID < 0 || iPlayerID >= MAX_PLAYERS)
 		return;
 
 	if(iGameInited && g_myPlayerID == iPlayerID)
-		iLocalPlayerSkin = uiSkin;
+		iLocalPlayerSkin = iSkin;
 }
 
 void ScrCreateObject(RPCParameters *rpcParams)
