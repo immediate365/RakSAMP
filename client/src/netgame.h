@@ -3,5 +3,6 @@
 */
 
 void resetPools(int iRestart, DWORD dwTimeReconnect);
+bool IsReconnectDue();
 void UpdatePlayerScoresAndPings(int iWait, int iMS, RakClientInterface *pRakClient);
 void UpdateNetwork(RakClientInterface *pRakClient);

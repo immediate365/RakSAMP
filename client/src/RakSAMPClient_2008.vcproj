@@ -770,7 +770,15 @@
 			>
 		</File>
 		<File
+			RelativePath=".\dialog.cpp"
+			>
+		</File>
+		<File
 			RelativePath=".\netrpc.cpp"
+			>
+		</File>
+		<File
+			RelativePath=".\dialog.h"
 			>
 		</File>
 		<File

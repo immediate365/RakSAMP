@@ -38,7 +38,8 @@
 
 /// The largest value for an UDP datagram
 /// \sa RakPeer::SetMTUSize()
-#define MAXIMUM_MTU_SIZE 576
+/// This also limits what can be received, so it must cover servers that send more than SA-MP's 576.
+#define MAXIMUM_MTU_SIZE 1500
 
 #endif
 

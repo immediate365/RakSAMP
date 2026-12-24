@@ -139,7 +139,7 @@ struct stSettings
 	unsigned int uiForceCustomSendRates;
 };
 extern struct stSettings settings;
+extern const char *g_szConfigFile;
 
 int LoadSettings();
-int UnLoadSettings();
 int ReloadSettings();

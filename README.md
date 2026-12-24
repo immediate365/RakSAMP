@@ -7,6 +7,12 @@ Authors: jlfm, bartekdvd, P3ti.
 Special thanks to balika011, .silent, n3ptun0.  
 
 --
+### Building
+With the Visual Studio 2022 Build Tools installed, run `build.bat` to build the client to `bin\RakSAMPClient.exe`. Put `client\bin\RakSAMPClient.xml` next to it.
+
+For open.mp servers and TOML configs, see [RakOMP](https://github.com/immediate365/RakOMP).
+
+--
 ### Client
 **Available runmodes in the client:**
 * 0 = RCON mode,

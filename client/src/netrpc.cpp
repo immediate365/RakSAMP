@@ -3,6 +3,7 @@
 */
 
 #include "main.h"
+#include "dialog.h"
 
 int iNetModeNormalOnfootSendRate, iNetModeNormalIncarSendRate, iNetModeFiringSendRate, iNetModeSendMultiplier;
 
@@ -17,9 +18,6 @@ int iMoney, iDrunkLevel, iLocalPlayerSkin;
 struct stGTAMenu GTAMenu;
 
 struct stSAMPDialog sampDialog;
-HFONT hSAMPDlgFont = NULL;
-HANDLE hDlgThread = NULL;
-HWND hwndSAMPDlg = NULL;
 
 PLAYER_SPAWN_INFO SpawnInfo;
 
@@ -312,12 +310,12 @@ void ConnectionRejected(RPCParameters *rpcParams)
 	}
 	else if(byteRejectReason==REJECT_REASON_BAD_NICKNAME)
 	{
-		char szNewNick[32], randgen[4];
+		char szNewNick[32], randgen[5];
 
 		iGettingNewName = true;
 
 		gen_random(randgen, 4);
-		sprintf(szNewNick, "%s_%s", g_szNickName, randgen);
+		sprintf(szNewNick, "%.15s_%s", g_szNickName, randgen);
 
 		Log("[RAKSAMP] Bad nickname. Changing name to %s", szNewNick);
 
@@ -613,209 +611,6 @@ void ScrInitMenu(RPCParameters *rpcParams)
 	}
 }
 
-LRESULT CALLBACK SAMPDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
-{
-	HWND hwndEditBox = GetDlgItem(hwnd, IDE_INPUTEDIT);
-	HWND hwndListBox = GetDlgItem(hwnd, IDL_LISTBOX);
-	WORD wSelection;
-	char szResponse[257];
-
-	switch(msg)
-	{
-	case WM_CREATE:
-		{
-			HINSTANCE hInst = GetModuleHandle(NULL);
-			switch(sampDialog.bDialogStyle)
-			{
-				case DIALOG_STYLE_MSGBOX:
-					if(sampDialog.bButton1Len == 0 && sampDialog.bButton2Len == 0)
-					{
-						// no butans, no badi cana cross it
-					}
-					if(sampDialog.bButton1Len != 0 && sampDialog.bButton2Len == 0) // a butan
-					{
-						CreateWindowEx(NULL, "BUTTON", sampDialog.szButton1, WS_TABSTOP | WS_VISIBLE | WS_CHILD | BS_DEFPUSHBUTTON,
-							150, 230, 100, 24, hwnd, (HMENU)IDB_BUTTON1, hInst, NULL);
-					}
-					else if(sampDialog.bButton1Len != 0 && sampDialog.bButton2Len != 0) // tu butans
-					{
-						CreateWindowEx(NULL, "BUTTON", sampDialog.szButton1, WS_TABSTOP | WS_VISIBLE | WS_CHILD | BS_DEFPUSHBUTTON,
-							100, 230, 100, 24, hwnd, (HMENU)IDB_BUTTON1, hInst, NULL);
-
-						CreateWindowEx(NULL, "BUTTON", sampDialog.szButton2, WS_TABSTOP | WS_VISIBLE | WS_CHILD | BS_DEFPUSHBUTTON,
-							210, 230, 100, 24, hwnd, (HMENU)IDB_BUTTON2, hInst, NULL);
-					}
-
-					break;
-
-				case DIALOG_STYLE_INPUT:
-				case DIALOG_STYLE_PASSWORD:
-					{
-						CreateWindowEx(NULL, "EDIT", "", WS_CHILD | WS_VISIBLE | WS_BORDER,
-							50, 200, 300, 24, hwnd, (HMENU)IDE_INPUTEDIT, hInst, NULL);
-
-						CreateWindowEx(NULL, "BUTTON", sampDialog.szButton1, WS_TABSTOP | WS_VISIBLE | WS_CHILD | BS_DEFPUSHBUTTON,
-							100, 230, 100, 24, hwnd, (HMENU)IDB_BUTTON1, hInst, NULL);
-
-						CreateWindowEx(NULL, "BUTTON", sampDialog.szButton2, WS_TABSTOP | WS_VISIBLE | WS_CHILD | BS_DEFPUSHBUTTON,
-							210, 230, 100, 24, hwnd, (HMENU)IDB_BUTTON2, hInst, NULL);
-					}
-
-					break;
-
-				case DIALOG_STYLE_LIST:
-					{
-						hwndListBox = CreateWindowEx(NULL, "LISTBOX", "",
-							WS_CHILD | WS_VISIBLE | LBS_NOTIFY | WS_VSCROLL | WS_BORDER | LBS_HASSTRINGS,
-							10, 10, 375, 225, hwnd, (HMENU)IDL_LISTBOX, hInst, NULL);
-
-						char *szInfoTemp = strtok(sampDialog.szInfo, "\n");
-						while(szInfoTemp != NULL)
-						{
-							int id = SendMessage(hwndListBox, LB_ADDSTRING, 0, (LPARAM)szInfoTemp);
-							SendMessage(hwndListBox, LB_SETITEMDATA, id, (LPARAM)id);
-
-							szInfoTemp = strtok(NULL, "\n");
-						}
-						
-						CreateWindowEx(NULL, "BUTTON", sampDialog.szButton1, WS_TABSTOP | WS_VISIBLE | WS_CHILD | BS_DEFPUSHBUTTON,
-							100, 230, 100, 24, hwnd, (HMENU)IDB_BUTTON1, hInst, NULL);
-
-						CreateWindowEx(NULL, "BUTTON", sampDialog.szButton2, WS_TABSTOP | WS_VISIBLE | WS_CHILD | BS_DEFPUSHBUTTON,
-							210, 230, 100, 24, hwnd, (HMENU)IDB_BUTTON2, hInst, NULL);
-					}
-
-					break;
-			}
-
-		}
-		break;
-
-	case WM_COMMAND:
-		{
-			switch(LOWORD(wParam))
-			{
-				case IDB_BUTTON1:
-					if(sampDialog.bDialogStyle == DIALOG_STYLE_LIST)
-					{
-						wSelection = (WORD)SendMessage(hwndListBox, LB_GETCURSEL, 0, 0);
-						if(wSelection != (WORD)-1)
-						{
-							SendMessage(hwndListBox, LB_GETTEXT, wSelection, (LPARAM)szResponse);
-							sendDialogResponse(sampDialog.wDialogID, 1, 0, szResponse);
-							PostQuitMessage(0);
-						}
-						break;
-					}
-
-					GetWindowText(hwndEditBox, szResponse, 257);
-					sendDialogResponse(sampDialog.wDialogID, 1, 0, szResponse);
-					PostQuitMessage(0);
-					break;
-
-				case IDB_BUTTON2:
-					GetWindowText(hwndEditBox, szResponse, 257);
-					sendDialogResponse(sampDialog.wDialogID, 0, 0, szResponse);
-					PostQuitMessage(0);
-					break;
-			}
-		}
-
-		break;
-
-	case WM_PAINT:
-		{
-			if(sampDialog.bDialogStyle != DIALOG_STYLE_LIST)
-			{
-				RECT rect;
-				GetClientRect(hwnd, &rect);
-				PAINTSTRUCT ps;
-				HDC hdc = BeginPaint(hwnd, &ps);
-				HDC hdcMem = CreateCompatibleDC(hdc);
-				SelectObject(hdc, hSAMPDlgFont);
-				DrawText(hdc, sampDialog.szInfo, strlen(sampDialog.szInfo), &rect, DT_WORDBREAK | DT_EXPANDTABS);
-				DeleteDC(hdcMem);
-				EndPaint(hwnd, &ps);
-			}
-			else
-			{
-				RECT rect;
-				GetClientRect(hwnd, &rect);
-				PAINTSTRUCT ps;
-				HDC hdc = BeginPaint(hwnd, &ps);
-				HDC hdcMem = CreateCompatibleDC(hdc);
-				DeleteDC(hdcMem);
-				EndPaint(hwnd, &ps);
-			}
-		}
-		break;
-
-	case WM_DESTROY:
-		PostQuitMessage(0);
-		break;
-
-	default:
-		return DefWindowProc(hwnd, msg, wParam, lParam);
-	}
-
-	return 0;
-}
-
-DWORD WINAPI DialogBoxThread(PVOID)
-{
-	WNDCLASSEX wc;
-	MSG Msg;
-	HINSTANCE hInstance = GetModuleHandle(NULL);
-	RECT conRect;
-	if(settings.iConsole)
-		GetWindowRect(GetConsoleWindow(), &conRect);
-	else
-		GetWindowRect(hwnd, &conRect);
-
-	wc.cbSize        = sizeof(WNDCLASSEX);
-	wc.style         = 0;
-	wc.lpfnWndProc   = SAMPDlgProc;
-	wc.cbClsExtra    = 0;
-	wc.cbWndExtra    = 0;
-	wc.hInstance     = hInstance;
-	wc.hIcon         = LoadIcon(NULL, IDI_APPLICATION);
-	wc.hCursor       = LoadCursor(NULL, IDC_ARROW);
-	wc.hbrBackground = (HBRUSH)(COLOR_WINDOW+1);
-	wc.lpszMenuName  = NULL;
-	wc.lpszClassName = "dlgWndClass";
-	wc.hIconSm       = LoadIcon(NULL, IDI_APPLICATION);
-
-	if(!RegisterClassEx(&wc))
-		return 0;
-
-	hSAMPDlgFont = CreateFont(18, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "Tahoma");
-
-	hwndSAMPDlg = CreateWindowEx(NULL, "dlgWndClass", sampDialog.szTitle, NULL,
-		conRect.right, conRect.top, 400, 300, NULL, NULL, hInstance, NULL);
-
-	if(hwndSAMPDlg == NULL)
-		return 0;
-
-	ShowWindow(hwndSAMPDlg, 1);
-	UpdateWindow(hwndSAMPDlg);
-	SetForegroundWindow(hwndSAMPDlg);
-
-	while(GetMessage(&Msg, NULL, 0, 0) > 0)
-	{
-		TranslateMessage(&Msg);
-		DispatchMessage(&Msg);
-	}
-
-	sampDialog.iIsActive = 0;
-	SendMessage(hwndSAMPDlg, WM_DESTROY, 0, 0);
-	DestroyWindow(hwndSAMPDlg);
-	UnregisterClass("dlgWndClass", GetModuleHandle(NULL));
-	hSAMPDlgFont = NULL;
-	TerminateThread(hDlgThread, 0);
-
-	return 0;
-}
-
 void ScrDialogBox(RPCParameters *rpcParams)
 {
 	if(!iGameInited) return;
@@ -839,33 +634,13 @@ void ScrDialogBox(RPCParameters *rpcParams)
 	bsData.Read(sampDialog.szButton2, sampDialog.bButton2Len);
 	sampDialog.szButton2[sampDialog.bButton2Len] = 0;
 
-	stringCompressor->DecodeString(sampDialog.szInfo, 256, &bsData);
+	stringCompressor->DecodeString(sampDialog.szInfo, sizeof(sampDialog.szInfo), &bsData);
 
-	switch(sampDialog.bDialogStyle)
-	{
-		case DIALOG_STYLE_MSGBOX:
-		case DIALOG_STYLE_INPUT:
-		case DIALOG_STYLE_LIST:
-		case DIALOG_STYLE_PASSWORD:
-			if(!sampDialog.iIsActive)
-			{
-				sampDialog.iIsActive = 1;
-				hDlgThread = CreateThread(NULL, 0, DialogBoxThread, NULL, 0, NULL);
-			}
-		break;
-
-		default:
-			if(sampDialog.iIsActive)
-			{
-				sampDialog.iIsActive = 0;
-				SendMessage(hwndSAMPDlg, WM_DESTROY, 0, 0);
-				DestroyWindow(hwndSAMPDlg);
-				UnregisterClass("dlgWndClass", GetModuleHandle(NULL));
-				hSAMPDlgFont = NULL;
-				TerminateThread(hDlgThread, 0);
-			}
-		break;
-	}
+	// Servers hide the current dialog by sending a negative ID.
+	if((short)sampDialog.wDialogID < 0 || sampDialog.bDialogStyle > DIALOG_STYLE_TABLIST_HEADERS)
+		CloseServerDialog();
+	else
+		ShowServerDialog(sampDialog);
 }
 
 void ScrGameText(RPCParameters *rpcParams)

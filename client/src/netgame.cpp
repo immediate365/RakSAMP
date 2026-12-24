@@ -4,6 +4,12 @@
 
 #include "main.h"
 
+#define MAX_RECONNECT_TIME (60 * 1000)
+
+static bool bReconnectStopped = false;
+static DWORD dwReconnectAt = 0, dwConnectedAt = 0;
+static int iFailedAttempts = 0;
+
 extern int iFollowingPassenger, iFollowingDriver;
 extern int iDrunkLevel, iMoney, iLocalPlayerSkin;
 extern BYTE m_bLagCompensation;
@@ -49,6 +55,8 @@ void Packet_AUTH_KEY(Packet *p, RakClientInterface *pRakClient)
 
 void Packet_ConnectionSucceeded(Packet *p, RakClientInterface *pRakClient)
 {
+	dwConnectedAt = GetTickCount();
+
 	RakNet::BitStream bsSuccAuth((unsigned char *)p->data, p->length, false);
 	PLAYERID myPlayerID;
 	unsigned int uiChallenge;
@@ -483,6 +491,50 @@ void Packet_BulletSync(Packet *p, RakClientInterface *pRakClient)
 	}
 }
 
+static void ScheduleReconnect(DWORD dwDelay)
+{
+	bReconnectStopped = false;
+	dwReconnectAt = GetTickCount() + dwDelay;
+}
+
+bool IsReconnectDue()
+{
+	return !bReconnectStopped && (int)(GetTickCount() - dwReconnectAt) >= 0;
+}
+
+// Waits 2, 4, 8... up to 60 seconds. A connection that lasted a while starts over at 2.
+static void ReconnectLater(char *szReason)
+{
+	// RakNet still reports a failed attempt some seconds after the server rejected us.
+	if(bReconnectStopped)
+		return;
+
+	if(dwConnectedAt && GetTickCount() - dwConnectedAt >= 30 * 1000)
+		iFailedAttempts = 0;
+	dwConnectedAt = 0;
+
+	DWORD dwDelay = iReconnectTime;
+	for(int i = 0; i < iFailedAttempts && dwDelay < MAX_RECONNECT_TIME; i++)
+		dwDelay *= 2;
+	if(dwDelay > MAX_RECONNECT_TIME)
+		dwDelay = MAX_RECONNECT_TIME;
+	iFailedAttempts++;
+
+	Log("[RAKSAMP] %s Reconnecting in %d seconds.", szReason, dwDelay / 1000);
+	resetPools(1, dwDelay);
+}
+
+// For failures that retrying won't fix.
+static void StopReconnecting(char *szReason)
+{
+	Log("[RAKSAMP] %s Not retrying. Use !reconnect to try again.", szReason);
+	resetPools(1, 0);
+	settings.bSpam = false;
+	bReconnectStopped = true;
+	iFailedAttempts = 0;
+	dwConnectedAt = 0;
+}
+
 void resetPools(int iRestart, DWORD dwTimeReconnect)
 {
 	memset(playerInfo, 0, sizeof(stPlayerInfo));
@@ -502,7 +554,7 @@ void resetPools(int iRestart, DWORD dwTimeReconnect)
 		settings.fPlayerHealth = 100.0f;
 		settings.fPlayerArmour = 0.0f;
 
-		Sleep(dwTimeReconnect);
+		ScheduleReconnect(dwTimeReconnect);
 	}
 }
 
@@ -550,43 +602,37 @@ void UpdateNetwork(RakClientInterface *pRakClient)
 			case ID_DISCONNECTION_NOTIFICATION:
 				if (pRakClient == ::pRakClient)
 				{
-					Log("[RAKSAMP] Connection was closed by the server. Reconnecting in %d seconds.", iReconnectTime / 1000);
-					resetPools(1, iReconnectTime);
+					ReconnectLater("Connection was closed by the server.");
 				}
 				break;
 			case ID_CONNECTION_BANNED:
 				if (pRakClient == ::pRakClient)
 				{
-					Log("[RAKSAMP] You are banned. Reconnecting in %d seconds.", iReconnectTime / 1000);
-					resetPools(1, iReconnectTime);
+					StopReconnecting("You are banned.");
 				}
 				break;			
 			case ID_CONNECTION_ATTEMPT_FAILED:
 				if (pRakClient == ::pRakClient)
 				{
-					Log("[RAKSAMP] Connection attempt failed. Reconnecting in %d seconds.", iReconnectTime / 1000);
-					resetPools(1, iReconnectTime);
+					ReconnectLater("Connection attempt failed.");
 				}
 				break;
 			case ID_NO_FREE_INCOMING_CONNECTIONS:
 				if (pRakClient == ::pRakClient)
 				{
-					Log("[RAKSAMP] The server is full. Reconnecting in %d seconds.", iReconnectTime / 1000);
-					resetPools(1, iReconnectTime);
+					ReconnectLater("The server is full.");
 				}
 				break;
 			case ID_INVALID_PASSWORD:
 				if (pRakClient == ::pRakClient)
 				{
-					Log("[RAKSAMP] Invalid password. Reconnecting in %d seconds.", iReconnectTime / 1000);
-					resetPools(1, iReconnectTime);
+					StopReconnecting("Invalid password.");
 				}
 				break;
 			case ID_CONNECTION_LOST:
 				if (pRakClient == ::pRakClient)
 				{
-					Log("[RAKSAMP] The connection was lost. Reconnecting in %d seconds.", iReconnectTime / 1000);
-					resetPools(1, iReconnectTime);
+					ReconnectLater("The connection was lost.");
 				}
 				break;
 			case ID_CONNECTION_REQUEST_ACCEPTED:

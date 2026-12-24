@@ -180,7 +180,7 @@ LRESULT CALLBACK MainWindowProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPar
 			// Is this delete request for our control?
 			if(lpDeleteItem->CtlID == IDC_LSTCUSTOM)
 			{
-				delete (LPTSTR)lpDeleteItem->itemData;
+				delete[] (LPTSTR)lpDeleteItem->itemData;
 				return TRUE;
 			}
 		}

@@ -496,17 +496,6 @@ int gen_gpci(char buf[64], unsigned long factor) /* by bartekdvd */
 	return pos;
 }
 
-void SetStringFromCommandLine(char *szCmdLine, char *szString)
-{
-	while(*szCmdLine == ' ') szCmdLine++;
-	while(*szCmdLine && *szCmdLine != ' ' && *szCmdLine != '-' && *szCmdLine != '/') 
-	{
-		*szString = *szCmdLine;
-		szString++; szCmdLine++;
-	}
-	*szString = '\0';
-}
-
 void processPulsator()
 {
 	if (settings.bPulsator)

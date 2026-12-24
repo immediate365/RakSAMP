@@ -271,7 +271,7 @@ int SendPlayerMessage(lua_State *L)
 	char *szMessage = (char *)lua_tostring(L, 3);
 
 	BYTE bMessageLen = strlen(szMessage);
-	SendClientMessage(playerID, (DWORD)dwColor, szMessage);
+	SendClientMessage(playerID, (DWORD)dwColor, "%s", szMessage);
 
 	return 1;
 }

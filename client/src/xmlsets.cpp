@@ -4,20 +4,46 @@
 
 #include "main.h"
 
+#include <string>
+
 struct stSettings settings;
 TiXmlDocument xmlSettings;
+const char *g_szConfigFile = "RakSAMPClient.xml";
 
-int LoadSettings()
+static void ConfigError(const char *szMessage)
 {
-	// load xml
-	if(!xmlSettings.LoadFile("RakSAMPClient.xml"))
+	MessageBoxA(NULL, szMessage, "RakSAMP config error", MB_ICONERROR);
+	ExitProcess(0);
+}
+
+// Missing text leaves the setting as it is. Text that doesn't fit is an error.
+template<size_t N> static void CopyText(char (&szDest)[N], const char *szText, const char *szName, std::string &error)
+{
+	if(!szText)
+		return;
+
+	if(strlen(szText) >= N)
+		error += std::string("'") + szName + "' is too long.\n";
+	else
+		strcpy(szDest, szText);
+}
+
+static bool LoadXmlSettings(const char *szFile, std::string &error)
+{
+	if(!xmlSettings.LoadFile(szFile))
 	{
-		MessageBox(NULL, "Failed to load the config file", "Error", MB_ICONERROR);
-		ExitProcess(0);
+		error = std::string("Failed to load ") + szFile;
+		return false;
 	}
 
 	TiXmlElement* rakSAMPElement = xmlSettings.FirstChildElement("RakSAMPClient");
-	if(rakSAMPElement)
+	if(!rakSAMPElement)
+	{
+		error = std::string(szFile) + " has no <RakSAMPClient> element.";
+		xmlSettings.Clear();
+		return false;
+	}
+	else
 	{
 		// get console
 		rakSAMPElement->QueryIntAttribute("console", (int *)&settings.iConsole);
@@ -50,7 +76,8 @@ int LoadSettings()
 		rakSAMPElement->QueryIntAttribute("maxfps", (int *)&settings.iMaxFPS);
 
 		// get client version
-		strcpy(settings.szClientVersion, (char *)rakSAMPElement->Attribute("clientversion"));
+		strcpy(settings.szClientVersion, "0.3.7");
+		CopyText(settings.szClientVersion, rakSAMPElement->Attribute("clientversion"), "clientversion", error);
 
 		// get chat color
 		rakSAMPElement->QueryColorAttribute("chatcolor_rgb",
@@ -65,7 +92,7 @@ int LoadSettings()
 			(unsigned char *)&settings.bCPAlertRed, (unsigned char *)&settings.bCPAlertGreen, (unsigned char *)&settings.bCPAlertBlue);
 
 		// get followplayer
-		strcpy(settings.szFollowingPlayerName, (char *)rakSAMPElement->Attribute("followplayer"));
+		CopyText(settings.szFollowingPlayerName, rakSAMPElement->Attribute("followplayer"), "followplayer", error);
 		rakSAMPElement->QueryIntAttribute("followplayerwithvehicleid", &settings.iFollowingWithVehicleID);
 		rakSAMPElement->QueryFloatAttribute("followXOffset", &settings.fFollowXOffset);
 		rakSAMPElement->QueryFloatAttribute("followYOffset", &settings.fFollowYOffset);
@@ -78,7 +105,7 @@ int LoadSettings()
 			char *pszAddr = (char *)serverElement->GetText();
 			if(pszAddr)
 			{
-				int iPort;
+				int iPort = 7777;
 				char *pszAddrBak = pszAddr;
 
 				while(*pszAddrBak)
@@ -92,10 +119,10 @@ int LoadSettings()
 					pszAddrBak++;
 				}
 
-				strcpy(settings.server.szAddr, pszAddr);
+				CopyText(settings.server.szAddr, pszAddr, "server address", error);
 				settings.server.iPort = iPort;
-				strcpy(settings.server.szNickname, (char *)serverElement->Attribute("nickname"));
-				strcpy(settings.server.szPassword, (char *)serverElement->Attribute("password"));
+				CopyText(settings.server.szNickname, serverElement->Attribute("nickname"), "nickname", error);
+				CopyText(settings.server.szPassword, serverElement->Attribute("password"), "password", error);
 			}
 		}
 
@@ -151,7 +178,7 @@ int LoadSettings()
 				if(autorunElement)
 				{
 					settings.autoRunCMDs[i].iExists = 1;
-					strcpy(settings.autoRunCMDs[i].szCMD, autorunElement->GetText());
+					CopyText(settings.autoRunCMDs[i].szCMD, autorunElement->GetText(), "autorun", error);
 					autorunElement = autorunElement->NextSiblingElement("autorun");
 				}
 				else
@@ -167,8 +194,8 @@ int LoadSettings()
 				if(findElement)
 				{
 					settings.findItems[i].iExists = 1;
-					strcpy(settings.findItems[i].szFind, findElement->Attribute("text"));
-					strcpy(settings.findItems[i].szSay, findElement->Attribute("say"));
+					CopyText(settings.findItems[i].szFind, findElement->Attribute("text"), "find text", error);
+					CopyText(settings.findItems[i].szSay, findElement->Attribute("say"), "find say", error);
 					findElement->QueryColorAttribute("bk_color",
 						(unsigned char *)&settings.findItems[i].bBkRed,
 						(unsigned char *)&settings.findItems[i].bBkGreen,
@@ -195,7 +222,7 @@ int LoadSettings()
 				{
 					settings.TeleportLocations[i].bCreated = 1;
 
-					strcpy(settings.TeleportLocations[i].szName, (char *)teleportElement->Attribute("name"));
+					CopyText(settings.TeleportLocations[i].szName, teleportElement->Attribute("name"), "teleport name", error);
 					teleportElement->QueryVectorAttribute("position", (float *)&settings.TeleportLocations[i].fPosition);
 
 					teleportElement = teleportElement->NextSiblingElement("teleport");
@@ -207,57 +234,122 @@ int LoadSettings()
 	}
 
 	xmlSettings.Clear();
-
-	PCHAR szCmdLine = GetCommandLineA();
-	CHAR szPort[20];
-
-	while(*szCmdLine)
-	{
-		if(*szCmdLine == '-' || *szCmdLine == '/')
-		{
-			szCmdLine++;
-			switch(*szCmdLine)
-			{
-				case 'h':
-					szCmdLine++;
-					SetStringFromCommandLine(szCmdLine, settings.server.szAddr);
-					break;
-				case 'p':
-					szCmdLine++;
-					SetStringFromCommandLine(szCmdLine, szPort); settings.server.iPort = atoi(szPort);
-					break;
-				case 'n':
-					szCmdLine++;
-					SetStringFromCommandLine(szCmdLine, settings.server.szNickname);
-					break;
-				case 'z':
-					szCmdLine++;
-					SetStringFromCommandLine(szCmdLine, settings.server.szPassword);
-					break;
-			}
-		}
-		szCmdLine++;
-	}
-
-	return 1;
+	return error.empty();
 }
 
-int UnLoadSettings()
+static bool LoadConfigFile(std::string &error)
 {
-	memset(&settings, 0, sizeof(settings));
+	g_szConfigFile = "RakSAMPClient.xml";
+	return LoadXmlSettings(g_szConfigFile, error);
+}
+
+// Overrides from the command line: -h <host> -p <port> -n <nickname> -z <password>
+bool ApplyCommandLine(int argc, char **argv, std::string &error)
+{
+	for(int i = 1; i < argc; i++)
+	{
+		if(argv[i][0] != '-' && argv[i][0] != '/')
+			continue;
+
+		char *szTarget;
+		size_t size;
+		char szPort[6];
+		char cOption = argv[i][1];
+		switch(cOption)
+		{
+			case 'h': szTarget = settings.server.szAddr; size = sizeof(settings.server.szAddr); break;
+			case 'p': szTarget = szPort; size = sizeof(szPort); break;
+			case 'n': szTarget = settings.server.szNickname; size = sizeof(settings.server.szNickname); break;
+			case 'z': szTarget = settings.server.szPassword; size = sizeof(settings.server.szPassword); break;
+			default: continue;
+		}
+
+		// The value may be attached (-p7777) or the next argument (-p 7777).
+		const char *szValue = &argv[i][2];
+		if(!*szValue)
+		{
+			if(i + 1 >= argc)
+			{
+				error = std::string("Command line option -") + cOption + " needs a value.";
+				return false;
+			}
+			szValue = argv[++i];
+		}
+
+		if(strlen(szValue) >= size)
+		{
+			error = std::string("Command line option -") + cOption + " is too long.";
+			return false;
+		}
+		strcpy(szTarget, szValue);
+
+		if(cOption == 'p')
+		{
+			settings.server.iPort = atoi(szPort);
+			if(settings.server.iPort < 1 || settings.server.iPort > 65535)
+			{
+				error = "Command line option -p must be a port from 1 to 65535.";
+				return false;
+			}
+		}
+	}
+
+	return true;
+}
+
+int LoadSettings()
+{
+	std::string error;
+	if(!LoadConfigFile(error) || !ApplyCommandLine(__argc, __argv, error))
+		ConfigError(error.c_str());
 
 	return 1;
 }
 
 int ReloadSettings()
 {
-	if(UnLoadSettings() && LoadSettings())
+	// Too big for the stack
+	static struct stSettings old;
+	old = settings;
+	int iOldRates[4] = { iNetModeNormalOnfootSendRate, iNetModeNormalIncarSendRate, iNetModeFiringSendRate, iNetModeSendMultiplier };
+
+	std::string error;
+	memset(&settings, 0, sizeof(settings));
+	if(!LoadConfigFile(error) || !ApplyCommandLine(__argc, __argv, error))
 	{
-		Log("Settings reloaded");
-		return 1;
+		settings = old;
+		iNetModeNormalOnfootSendRate = iOldRates[0];
+		iNetModeNormalIncarSendRate = iOldRates[1];
+		iNetModeFiringSendRate = iOldRates[2];
+		iNetModeSendMultiplier = iOldRates[3];
+
+		Log("Settings not reloaded, keeping the current ones.");
+		size_t start = 0;
+		while(start < error.size())
+		{
+			size_t end = error.find('\n', start);
+			if(end == std::string::npos)
+				end = error.size();
+			if(end > start)
+				Log("  %s", error.substr(start, end - start).c_str());
+			start = end + 1;
+		}
+		return 0;
 	}
 
-	Log("Failed to reload settings");
+	// Keep the state of the current session
+	settings.RCONSocket = old.RCONSocket;
+	settings.RCONserver = old.RCONserver;
+	settings.RCONclient = old.RCONclient;
+	settings.iRCONLoggedIn = old.iRCONLoggedIn;
+	memcpy(settings.szRCONPass, old.szRCONPass, sizeof(settings.szRCONPass));
+	settings.uiChallange = old.uiChallange;
+	settings.fPlayerHealth = old.fPlayerHealth;
+	settings.fPlayerArmour = old.fPlayerArmour;
+	memcpy(settings.fCurrentPosition, old.fCurrentPosition, sizeof(settings.fCurrentPosition));
+	settings.bCurrentWeapon = old.bCurrentWeapon;
+	settings.CurrentCheckpoint = old.CurrentCheckpoint;
 
-	return 0;
+	Log("Settings reloaded from %s", g_szConfigFile);
+	return 1;
 }

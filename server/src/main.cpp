@@ -72,6 +72,7 @@ int main(int argc, char *argv[])
 	pRakServer = RakNetworkFactory::GetRakServerInterface();
 	LoadBanList();
 
+	pRakServer->SetMTUSize(576); // the most SA-MP clients accept
 	pRakServer->Start(usMaxPlayers, 0, 5, iPort);
 	pRakServer->StartOccasionalPing();
 	RegisterServerRPCs(pRakServer);
